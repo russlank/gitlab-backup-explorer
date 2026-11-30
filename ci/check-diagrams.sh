@@ -32,9 +32,15 @@ for name in sys.argv[2:]:
         i += 1
 EOF
 
+# The renderer runs as an unprivileged user inside the container: it must be
+# able to enter the work directory (mktemp creates it with mode 0700), read
+# the inputs and write the outputs.
+chmod a+rx "$work" "$work/in"
+chmod a+r "$work"/in/*.mmd
 chmod a+rwx "$work/out"
 docker run --rm --entrypoint sh -v "$work:/work" "$IMAGE" -c '
-  cd /work/in; fail=0
+  cd /work/in || exit 1; fail=0
+  ls *.mmd >/dev/null 2>&1 || { echo "no diagrams found"; exit 1; }
   for f in *.mmd; do b=${f%.mmd}
     if /home/mermaidcli/node_modules/.bin/mmdc -p /puppeteer-config.json \
          -i "$f" -o "/work/out/$b.png" -b white -w 1200 >"/work/out/$b.log" 2>&1
