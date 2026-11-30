@@ -23,6 +23,9 @@ func TestRealBackupRecovery(t *testing.T) {
 	if path == "" || os.Getenv("GLBE_REAL_BACKUP_RECOVERY") != "1" {
 		t.Skip("set GLBE_REAL_BACKUP and GLBE_REAL_BACKUP_RECOVERY=1 to run")
 	}
+	if st, err := os.Stat(path); err != nil || !st.Mode().IsRegular() {
+		t.Fatalf("GLBE_REAL_BACKUP=%q is not a backup archive file (is the variable set correctly in this shell?)", path)
+	}
 	ctx := context.Background()
 	inv, err := inventory.Load(ctx, path, inventory.Options{})
 	if err != nil {

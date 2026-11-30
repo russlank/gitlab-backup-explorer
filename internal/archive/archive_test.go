@@ -175,6 +175,20 @@ func TestTruncatedArchive(t *testing.T) {
 	}
 }
 
+func TestOpenReader(t *testing.T) {
+	data, err := os.ReadFile(writeTar(t, []entry{{name: "a/b.txt", body: "hello"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := OpenReader(context.Background(), bytes.NewReader(data), int64(len(data)), "mem.tar", Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := a.ReadFile("a/b.txt", 16); err != nil || string(got) != "hello" || a.Close() != nil {
+		t.Fatalf("ReadFile = %q, %v", got, err)
+	}
+}
+
 func TestMaxEntries(t *testing.T) {
 	p := writeTar(t, []entry{{name: "a"}, {name: "b"}, {name: "c"}})
 	if _, err := Open(context.Background(), p, Options{MaxEntries: 2}); err == nil {
@@ -248,11 +262,7 @@ func FuzzOpen(f *testing.F) {
 	f.Add([]byte{})
 	f.Add(make([]byte, 512))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		p := filepath.Join(t.TempDir(), "f.tar")
-		if err := os.WriteFile(p, data, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		a, err := Open(context.Background(), p, Options{MaxEntries: 1000})
+		a, err := OpenReader(context.Background(), bytes.NewReader(data), int64(len(data)), "fuzz.tar", Options{MaxEntries: 1000})
 		if err != nil {
 			return
 		}

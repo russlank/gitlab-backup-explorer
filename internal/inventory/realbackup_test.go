@@ -23,6 +23,9 @@ func TestRealBackup(t *testing.T) {
 	if path == "" {
 		t.Skip("set GLBE_REAL_BACKUP to a real backup archive to run")
 	}
+	if st, err := os.Stat(path); err != nil || !st.Mode().IsRegular() {
+		t.Fatalf("GLBE_REAL_BACKUP=%q is not a backup archive file (is the variable set correctly in this shell?)", path)
+	}
 	start := time.Now()
 	inv, err := Load(context.Background(), path, Options{})
 	if err != nil {

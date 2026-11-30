@@ -7,7 +7,7 @@ LDFLAGS := -X $(MODULE)/internal/buildinfo.Version=$(VERSION) \
            -X $(MODULE)/internal/buildinfo.Commit=$(COMMIT) \
            -X $(MODULE)/internal/buildinfo.Date=$(DATE)
 
-.PHONY: all fmt vet test race build dist gates gates-offline clean
+.PHONY: all fmt vet test race build dist gates gates-offline fuzz clean
 
 all: gates build
 
@@ -34,6 +34,9 @@ gates:
 
 gates-offline:
 	ci/gates.sh --no-network
+
+fuzz:
+	ci/fuzz.sh $(or $(FUZZTIME),30s)
 
 clean:
 	rm -rf bin dist

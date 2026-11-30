@@ -64,9 +64,19 @@ type Options struct {
 	MaxEntries int // 0 means DefaultMaxEntries
 }
 
+// Source is what an archive is read from: sequential reads with seeking
+// for the header scan, and ReadAt for member bodies. *os.File and
+// *bytes.Reader both qualify.
+type Source interface {
+	io.Reader
+	io.Seeker
+	io.ReaderAt
+}
+
 // Archive is an opened, indexed TAR file. Close releases the file.
 type Archive struct {
-	f         *os.File
+	src       Source
+	closer    io.Closer // nil for OpenReader
 	path      string
 	size      int64
 	members   []Member
@@ -81,16 +91,37 @@ func Open(ctx context.Context, path string, opts Options) (*Archive, error) {
 	if err != nil {
 		return nil, err
 	}
-	a, err := index(ctx, f, path, opts)
+	st, err := f.Stat()
+	if err == nil && !st.Mode().IsRegular() {
+		err = fmt.Errorf("%s: not a regular file", path)
+	}
 	if err != nil {
 		f.Close()
 		return nil, err
 	}
+	a, err := index(ctx, f, st.Size(), path, opts)
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	a.closer = f
 	return a, nil
 }
 
-// Close closes the underlying file.
-func (a *Archive) Close() error { return a.f.Close() }
+// OpenReader indexes an archive held by src (for example a *bytes.Reader);
+// size is its length in bytes and name is used in messages. Close does not
+// close src.
+func OpenReader(ctx context.Context, src Source, size int64, name string, opts Options) (*Archive, error) {
+	return index(ctx, src, size, name, opts)
+}
+
+// Close closes the underlying file (if Open opened it).
+func (a *Archive) Close() error {
+	if a.closer == nil {
+		return nil
+	}
+	return a.closer.Close()
+}
 
 // Path returns the archive path given to Open.
 func (a *Archive) Path() string { return a.path }
@@ -125,7 +156,7 @@ func (a *Archive) Open(name string) (*io.SectionReader, Member, error) {
 	if m.Kind != KindFile {
 		return nil, m, fmt.Errorf("%s: not a regular file (%s)", name, m.Kind)
 	}
-	return io.NewSectionReader(a.f, m.Offset, m.Size), m, nil
+	return io.NewSectionReader(a.src, m.Offset, m.Size), m, nil
 }
 
 // ReadFile reads a whole regular-file member of at most maxSize bytes.
@@ -159,7 +190,7 @@ func (a *Archive) WithPrefix(prefix string) []Member {
 // trackingReader exposes Read and Seek so tar.Reader skips bodies by seeking,
 // and tracks the current position and the bytes actually read.
 type trackingReader struct {
-	f    *os.File
+	f    Source
 	pos  int64
 	read int64
 }
@@ -179,21 +210,17 @@ func (t *trackingReader) Seek(offset int64, whence int) (int64, error) {
 	return pos, err
 }
 
-func index(ctx context.Context, f *os.File, name string, opts Options) (*Archive, error) {
-	st, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-	if !st.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s: not a regular file", name)
+func index(ctx context.Context, src Source, size int64, name string, opts Options) (*Archive, error) {
+	if _, err := src.Seek(0, io.SeekStart); err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	maxEntries := opts.MaxEntries
 	if maxEntries <= 0 {
 		maxEntries = DefaultMaxEntries
 	}
-	a := &Archive{f: f, path: name, size: st.Size(), byName: map[string]int{}}
+	a := &Archive{src: src, path: name, size: size, byName: map[string]int{}}
 	duplicates := map[string]bool{}
-	tracker := &trackingReader{f: f}
+	tracker := &trackingReader{f: src}
 	tr := tar.NewReader(tracker)
 	for count := 0; ; count++ {
 		if count%1024 == 0 {

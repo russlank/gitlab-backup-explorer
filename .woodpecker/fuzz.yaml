@@ -1,0 +1,13 @@
+# Scheduled fuzzing. Runs only for a Woodpecker cron job named "fuzz"
+# (create it in the repository settings, for example weekly), or manually.
+when:
+  - event: cron
+    cron: fuzz
+  - event: manual
+    evaluate: 'FUZZ == "1"'
+
+steps:
+  fuzz:
+    image: golang:1.26.5
+    commands:
+      - bash ci/fuzz.sh 5m
