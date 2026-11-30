@@ -38,6 +38,8 @@ func commands() []command {
 		{"info", "Show backup metadata and repository counts", runInfo},
 		{"list", "List repositories with names, kinds and states", runList},
 		{"show", "Show one repository in detail", runShow},
+		{"extract", "Rebuild repositories as verified bare repositories or bundles", runExtract},
+		{"verify", "Rebuild repositories in a temporary directory and check them", runVerify},
 		{"version", "Print version and build information", runVersion},
 	}
 }

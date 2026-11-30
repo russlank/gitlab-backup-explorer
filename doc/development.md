@@ -12,7 +12,7 @@ Onboarding, build, test, CI and release in one place.
 
 - Go: the version in `go.mod` (`toolchain` line); with `GOTOOLCHAIN=auto`
   (the default) the right toolchain is downloaded automatically.
-- Git 2.43+ (integration tests and recovery commands).
+- Git 2.31+ (2.43 tested; integration tests and recovery commands).
 - Bash and Make for helper targets; a C compiler for the race detector.
 
 ```bash
@@ -41,6 +41,7 @@ make build && ./bin/glbe version
 | Fuzz (parsers of untrusted input) | `Fuzz*` functions, corpus in `testdata/fuzz/` | `go test -run=^$ -fuzz=FuzzName -fuzztime=30s ./internal/<pkg>` |
 | Integration | synthetic backups from `internal/testfixture` (real `git bundle create` output, manifests, Ruby-tagged metadata, gzip dump) | `go test ./...` (needs Git; skipped without it) |
 | Real backup (opt-in, local only) | skipped unless `GLBE_REAL_BACKUP` is set; prints aggregates only | `GLBE_REAL_BACKUP=/path/to/backup.tar GLBE_REAL_BACKUP_EXPECT="total=…,ok=…" go test -run TestRealBackup -v ./internal/inventory` |
+| Real backup recovery (opt-in, slow) | verifies every repository, extracts and clones a sample into a temporary directory | `GLBE_REAL_BACKUP=… GLBE_REAL_BACKUP_RECOVERY=1 go test -timeout 30m -run TestRealBackupRecovery -v ./internal/recovery` |
 
 **Never commit real backups or anything derived from them** (repository
 content, dump rows, project names). They contain private code and personal

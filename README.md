@@ -4,9 +4,9 @@ Explore, inspect, verify and recover individual Git repositories from GitLab
 backup archives — offline, without a running GitLab instance or PostgreSQL,
 and without unpacking the whole archive.
 
-> **Status: early development (pre-0.1).** `info`, `list` and `show` work;
-> `extract` and `verify` are in progress. See [doc/cli.md](doc/cli.md) for the
-> contract and [doc/compatibility.md](doc/compatibility.md) for what is supported.
+> **Status: pre-release (0.1 in preparation).** All commands work; see
+> [doc/cli.md](doc/cli.md) for the contract and
+> [doc/compatibility.md](doc/compatibility.md) for what is supported.
 
 ## Why
 
@@ -24,10 +24,11 @@ glbe info    backup.tar                                   # backup metadata and 
 glbe list    backup.tar --match 'group/**'                # repositories with names, kinds, states
 glbe show    backup.tar --project group/api               # one repository in detail
 glbe list    backup.tar --state empty,orphan --json        # machine-readable
-# planned:
 glbe extract backup.tar --project group/api --output ./recovered
+glbe extract backup.tar --match 'group/**' --with-wiki --output ./recovered --dry-run
 glbe extract backup.tar --all --refs heads-tags --output ./recovered --workers 4
-glbe verify  backup.tar --all                             # prove recoverability, write nothing
+glbe extract backup.tar --id 159 --format bundle --output ./bundles
+glbe verify  backup.tar --all --kind all --workers 4      # prove recoverability, write nothing
 ```
 
 Scope of the first release: uncompressed TAR backups written by recent GitLab
@@ -39,7 +40,7 @@ SQL or hooks, and never contacts the network.
 ## Build and test
 
 Requirements: Go (version in `go.mod`; the toolchain is downloaded
-automatically), Git 2.43 or newer for recovery commands, Bash and Make for the
+automatically), Git 2.31 or newer (2.43 tested) for recovery commands, Bash and Make for the
 helper targets.
 
 ```bash

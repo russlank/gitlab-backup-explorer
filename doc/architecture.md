@@ -85,8 +85,8 @@ internal/backup/   metadata, layout detection, manifests, refs files
 internal/catalog/  streaming COPY decoder and name mapping
 internal/inventory/ archive + manifests + catalog joined; selectors; output names
 internal/testfixture/ synthetic backup builder for tests
-internal/recovery/ plan, staging, Git steps, verification, publication   (planned)
-internal/gitexec/  the only package that runs git                        (planned)
+internal/recovery/ plan, output paths, staging, Git steps, verification, publication, workers
+internal/gitexec/  the only package that runs git
 ```
 
 Dependencies point downwards (`cli` → `inventory` → `catalog`/`backup` →
@@ -109,8 +109,11 @@ second implementation is planned.
    `git bundle verify` / `git bundle unbundle`, refs written in one
    `git update-ref --stdin` transaction, HEAD set with `git symbolic-ref`, and
    the result checked with `git fsck --full --strict`. Git runs without a
-   shell, with system/global configuration, hooks, prompts and transports
-   disabled.
+   shell, with an environment built from scratch (no inherited `GIT_*`
+   variables, `HOME` pointing to the temporary directory, system and global
+   configuration off), hooks, templates, fsmonitor, credential helpers and all
+   transports disabled, bounded output, and in its own process group so that
+   cancellation also stops helpers such as `index-pack`.
 4. **Verify before publishing.** Every repository is built in a staging
    directory on the output filesystem and renamed into place only after its
    refs equal the backed-up refs and `fsck` passes. Existing destinations are
@@ -149,4 +152,5 @@ and designs are normal: they were never created).
 7. Clean up staging on success, failure and interruption.
 
 Temporary disk use per worker is roughly the bundle size plus the repository
-size.
+size. Ref names from the refs file and the manifest HEAD are validated with
+Git's ref-name rules before use.

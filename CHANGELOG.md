@@ -8,6 +8,15 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- `glbe extract`: rebuilds selected repositories as verified bare mirrors or
+  bundles (`--format`), with `--refs heads-tags`, `--with-wiki`,
+  `--include-empty`, `--dry-run`, `--workers` and repeatable selectors;
+  staging plus rename publication, never overwriting; unsafe names fall back
+  to the disk path; colliding destinations fail.
+- `glbe verify`: the same pipeline in a temporary directory, including empty
+  repositories.
+- Sandboxed Git runner: no shell, environment built from scratch, no
+  hooks/templates/transports, bounded output, process-group cancellation.
 - `glbe info`: backup metadata, layout, name-mapping status, repository counts
   by kind and state, other components.
 - `glbe list`: repositories with names, kinds, states, IDs, disk paths, bundle

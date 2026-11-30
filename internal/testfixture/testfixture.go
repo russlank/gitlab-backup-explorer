@@ -45,10 +45,11 @@ type Repo struct {
 	Tags     []string // annotated tags on HEAD
 	Internal []string // extra GitLab-internal refs on HEAD, for example "refs/keep-around/x", "refs/merge-requests/1/head"
 
-	ManifestTOML string // when set, written verbatim instead of the generated manifest
-	OmitBundle   bool
-	OmitRefs     bool
-	Steps        int // number of manifest steps (default 1); >1 marks an incremental chain
+	ManifestTOML  string // when set, written verbatim instead of the generated manifest
+	OmitBundle    bool
+	OmitRefs      bool
+	CorruptBundle bool // keep only the first half of the bundle
+	Steps         int  // number of manifest steps (default 1); >1 marks an incremental chain
 }
 
 // Project is a project row in the dump.
@@ -182,6 +183,9 @@ func Build(t testing.TB, spec Spec) Built {
 		case OK:
 			bundle, refs := gitRepo(t, filepath.Join(work, strconv.Itoa(i)), r)
 			built.Refs[r.DiskPath] = refs
+			if r.CorruptBundle {
+				bundle = bundle[:len(bundle)/2]
+			}
 			for s := 1; s <= steps; s++ {
 				if !r.OmitBundle {
 					tw.file(fmt.Sprintf("repositories/%s/%03d.bundle", dir, s), string(bundle))
