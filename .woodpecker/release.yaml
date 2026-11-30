@@ -1,0 +1,18 @@
+# Tag pipeline: gates, then cross-compiled binaries and SHA256SUMS.
+# Public releases are published from GitHub Actions; this pipeline proves the
+# same tag builds on the self-hosted CI. ($$ is a literal $ for Woodpecker.)
+when:
+  - event: tag
+    ref: refs/tags/v*
+
+steps:
+  gates:
+    image: golang:1.26.5
+    commands:
+      - bash ci/gates.sh
+
+  dist:
+    image: golang:1.26.5
+    depends_on: [gates]
+    commands:
+      - bash ci/dist.sh "$${CI_COMMIT_TAG}"

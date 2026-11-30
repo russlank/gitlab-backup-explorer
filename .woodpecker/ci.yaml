@@ -1,0 +1,16 @@
+# Quality gates on Woodpecker CI. Same script as GitHub Actions and `make gates`.
+# Keep the image tag equal to the toolchain line in go.mod.
+when:
+  - event: [push, pull_request, manual]
+
+steps:
+  gates:
+    image: golang:1.26.5
+    commands:
+      - bash ci/gates.sh
+
+  release-build-check:
+    image: golang:1.26.5
+    depends_on: [gates]
+    commands:
+      - bash ci/dist.sh

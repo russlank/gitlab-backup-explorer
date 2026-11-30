@@ -1,0 +1,32 @@
+# Build output
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+
+# GitLab backups and recovery output must never be committed:
+# they contain private source code and database dumps.
+*_gitlab_backup.tar
+*.tar
+*.tar.gz
+*.sql
+*.sql.gz
+*.bundle
+.glbe-staging-*/
+/recovered/
+/playground/
+
+# Exception: small synthetic fixtures generated for tests
+!testdata/**/*.tar
+!testdata/**/*.bundle
+
+# Fuzz cache
+/testdata/fuzz/**/.cache/
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

@@ -1,0 +1,30 @@
+name: release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Quality gates
+        run: bash ci/gates.sh
+      - name: Build release binaries
+        run: bash ci/dist.sh "${GITHUB_REF_NAME}"
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags="--verify-tag --generate-notes"
+          case "${GITHUB_REF_NAME}" in *-*) flags="$flags --prerelease" ;; esac
+          gh release create "${GITHUB_REF_NAME}" dist/* $flags
