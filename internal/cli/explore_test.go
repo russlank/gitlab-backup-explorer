@@ -118,7 +118,7 @@ func TestExploreErrors(t *testing.T) {
 	}{
 		{"no archive", []string{"info"}, ExitUsage, "expected one backup archive"},
 		{"two archives", []string{"list", p, p}, ExitUsage, "got 2 arguments"},
-		{"missing file", []string{"info", filepath.Join(t.TempDir(), "nope.tar")}, ExitError, "no such file"},
+		{"missing file", []string{"info", filepath.Join(t.TempDir(), "nope.tar")}, ExitError, "nope.tar: file not found"},
 		{"directory", []string{"info", t.TempDir()}, ExitUnsupported, "is a directory"},
 		{"bad kind", []string{"list", p, "--kind", "x"}, ExitUsage, "unknown --kind"},
 		{"show needs selector", []string{"show", p}, ExitUsage, "select one repository"},

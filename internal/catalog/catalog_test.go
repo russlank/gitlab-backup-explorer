@@ -135,6 +135,7 @@ func TestLoadProblems(t *testing.T) {
 type genReader struct {
 	rows, n int
 	buf     []byte
+	sample  func() // called every 10,000 rows while the scan is running
 }
 
 func (g *genReader) Read(p []byte) (int, error) {
@@ -143,6 +144,9 @@ func (g *genReader) Read(p []byte) (int, error) {
 		case g.n == 0:
 			g.buf = []byte("COPY public.issues (id, body) FROM stdin;\n")
 		case g.n <= g.rows:
+			if g.sample != nil && g.n%10_000 == 0 {
+				g.sample()
+			}
 			g.buf = []byte("1\t" + strings.Repeat("y", 2000) + "\n")
 		case g.n == g.rows+1:
 			g.buf = []byte("\\.\nCOPY public.shards (id, name) FROM stdin;\n1\tdefault\n\\.\n")
@@ -156,21 +160,36 @@ func (g *genReader) Read(p []byte) (int, error) {
 	return n, nil
 }
 
-// TestStreamsLargeDump scans ~200 MB of unrelated rows with bounded memory.
+// TestStreamsLargeDump scans ~200 MB of unrelated rows and checks that the
+// live heap stays bounded while the scan runs. Live heap is measured after a
+// forced collection, so uncollected garbage (GC timing differs between
+// platforms) does not count.
 func TestStreamsLargeDump(t *testing.T) {
 	if testing.Short() {
 		t.Skip("large input")
 	}
-	var before, after runtime.MemStats
-	runtime.GC()
-	runtime.ReadMemStats(&before)
-	found, err := ScanCopy(context.Background(), &genReader{rows: 100_000}, map[string][]string{"shards": {"id", "name"}}, func(string, []Value) error { return nil })
+	live := func() uint64 {
+		var m runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&m)
+		return m.HeapAlloc
+	}
+	base := live()
+	var peak uint64
+	g := &genReader{rows: 100_000, sample: func() {
+		if l := live(); l > peak {
+			peak = l
+		}
+	}}
+	found, err := ScanCopy(context.Background(), g, map[string][]string{"shards": {"id", "name"}}, func(string, []Value) error { return nil })
 	if err != nil || !found["shards"] {
 		t.Fatalf("found=%v err=%v", found, err)
 	}
-	runtime.ReadMemStats(&after)
-	if grown := int64(after.HeapInuse) - int64(before.HeapInuse); grown > 32<<20 {
-		t.Errorf("heap grew by %d bytes", grown)
+	if peak == 0 {
+		t.Fatal("no samples taken")
+	}
+	if grown := int64(peak) - int64(base); grown > 8<<20 {
+		t.Errorf("live heap grew by %d bytes during the scan", grown)
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"sort"
 	"strings"
@@ -90,7 +91,10 @@ func usageError(errOut io.Writer, cmd, format string, a ...any) int {
 
 // loadInventory opens the backup and maps errors to exit codes.
 func loadInventory(ctx context.Context, cmd, path string, errOut io.Writer) (*inventory.Inventory, int) {
-	if st, err := os.Stat(path); err != nil {
+	if st, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		fmt.Fprintf(errOut, "glbe %s: %s: file not found\n", cmd, path)
+		return nil, ExitError
+	} else if err != nil {
 		fmt.Fprintf(errOut, "glbe %s: %v\n", cmd, err)
 		return nil, ExitError
 	} else if st.IsDir() {

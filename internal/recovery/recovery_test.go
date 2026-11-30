@@ -309,7 +309,12 @@ func TestCheckRefName(t *testing.T) {
 func TestVerify(t *testing.T) {
 	e := setup(t, testfixture.StandardSpec())
 	tmp := t.TempDir()
-	t.Setenv("TMPDIR", tmp)
+	for _, v := range []string{"TMPDIR", "TMP", "TEMP"} { // os.TempDir: TMPDIR on Unix, TMP/TEMP on Windows
+		t.Setenv(v, tmp)
+	}
+	if os.TempDir() != tmp {
+		t.Fatalf("os.TempDir() = %s, want %s", os.TempDir(), tmp)
+	}
 	results, err := Run(context.Background(), e.inv, e.git, e.inv.Repos, Options{Mode: ModeVerify, Workers: 4})
 	if err != nil {
 		t.Fatal(err)
