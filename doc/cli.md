@@ -1,22 +1,26 @@
-# CLI Contract
+# Command Reference
 
-Document id: `glbe-cli-v1`
+Document id: `glbe-cli-v2`
 
-Status: `draft` — describes the first release; all commands are implemented.
+Status: `active` — the command-line interface of glbe 0.1. For worked
+examples see the [user guide](user-guide.md).
 
 Last updated: `2026-11-30`
 
 ## Commands
 
-| Command | State | Purpose |
-|---|---|---|
-| `glbe version [--json]` | implemented | Version, commit, build date, Go version, platform |
-| `glbe help` | implemented | Command list |
-| `glbe info BACKUP.tar [--json]` | implemented | Backup ID, GitLab version, creation time, full/incremental, server-side flag, skipped components, storages, repository counts by kind and state, non-Git components, warnings |
-| `glbe list BACKUP.tar [filters] [--json]` | implemented | All repositories: full path, kind, ID, storage, state, bundle size, ref count, HEAD |
-| `glbe show BACKUP.tar SELECTOR [--json]` | implemented | One repository: manifest values, artifacts with sizes, refs by namespace, name-mapping evidence, extraction plan |
-| `glbe extract BACKUP.tar SELECTOR... --output DIR` | implemented | Rebuild and publish verified repositories |
-| `glbe verify BACKUP.tar SELECTOR... [--workers N] [--json]` | implemented | Same pipeline as `extract` in a temporary directory, including empty repositories; publishes nothing |
+| Command | Purpose |
+|---|---|
+| `glbe info BACKUP.tar [--json]` | Backup ID, GitLab version, creation time, full/incremental, server-side flag, skipped components, storages, name-mapping status, repository counts by kind and state, other components, warnings |
+| `glbe list BACKUP.tar [filters] [--json]` | All repositories: name, kind, state, ID, storage, disk path, bundle size, ref count, HEAD branch |
+| `glbe show BACKUP.tar SELECTOR [--json]` | One repository: manifest values, archive files with sizes, refs by namespace, HEAD commit, name-mapping evidence, extraction target |
+| `glbe extract BACKUP.tar SELECTOR... --output DIR [options]` | Rebuild, verify and publish repositories |
+| `glbe verify BACKUP.tar SELECTOR... [options]` | The `extract` pipeline in a temporary directory, including empty repositories; publishes nothing |
+| `glbe version [--json]` (or `glbe --version`) | Version, commit, build date, Go version, platform |
+| `glbe help` | Command list; `glbe <command> -h` lists a command's flags |
+
+Flags may come before or after the archive path. Every command accepts
+`--json`.
 
 ## Selectors
 
@@ -26,33 +30,40 @@ Last updated: `2026-11-30`
 | `--id N` | Project ID; `--snippet-id N` for snippets |
 | `--disk-path @hashed/ab/cd/<hash>[.wiki]` | Exact disk path; works without the database dump |
 | `--match GLOB` | Glob on full path: `*` does not cross `/`, `**` does |
-| `--all` | Every repository of the selected `--kind` |
+| `--all` | Every repository of the selected `--kind` (`extract`, `verify`) |
 
-`--kind project|wiki|design|snippet|group_wiki|pool|unknown|all` narrows
-selection (default `project` for `show`, `extract` and `verify`; `all` for
-`list`; a `--disk-path` or `--snippet-id` implies its own kind). `--storage`
-qualifies `--disk-path`. `list` also accepts `--state` (comma-separated or
-repeated). Flags may come before or after the archive path. Selectors can be
-repeated in `extract` and `verify`. No match → exit 3; `show` with several
-matches → exit 3 with the candidates listed. Without a readable database dump
-only `--disk-path` and `--all` work.
+`--kind project|wiki|design|snippet|group_wiki|pool|unknown|all` narrows the
+selection. Default: `all` for `list`, `project` for `show`, `extract` and
+`verify`; `--disk-path` and `--snippet-id` imply their own kind. `--storage`
+qualifies `--disk-path`. `list` also filters with `--state` (comma-separated
+or repeated).
 
-## `extract` options
+- `list`: all selectors are optional filters.
+- `show`: exactly one of `--project`, `--id`, `--snippet-id`, `--disk-path`;
+  no match or several matches → exit 3 (the candidates are listed).
+- `extract`, `verify`: `--project`, `--id`, `--snippet-id`, `--disk-path` and
+  `--match` can be repeated (IDs also comma-separated) and combined with
+  `--all`; the selection is their union, and each selector must match
+  something (else exit 3).
+
+Without a readable database dump, names are unknown: only `--disk-path`,
+`--all` and filters on kind and state work.
+
+## `extract` and `verify` options
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--output DIR` | required | Destination root; must not contain the target paths already |
+| `--output DIR` | required (`extract`) | Destination root; created if missing; must not contain the target paths already |
 | `--format mirror\|bundle` | `mirror` | Bare repository `<path>.git`, or a single bundle `<path>.bundle` rebuilt from the verified mirror |
 | `--refs all\|heads-tags` | `all` | `heads-tags` drops GitLab-internal refs (`refs/keep-around`, `refs/merge-requests`, `refs/environments`, `refs/tmp`, …), suitable for pushing elsewhere |
 | `--with-wiki` | off | Also extract each selected project's wiki when it has content |
 | `--include-empty` | off | Create empty repositories (with the recorded HEAD) instead of skipping them |
-| `--dry-run` | off | Resolve selection, check artifacts and destination, print the plan; no Git, no writes |
+| `--dry-run` | off | Resolve the selection (and for `extract` check destinations), print the plan; no Git needed, nothing written |
 | `--workers N` | 1 | Repositories processed in parallel (1–64) |
 | `--json` | off | JSON result document on stdout |
 
-In `extract` and `verify`, `--project`, `--id`, `--snippet-id`, `--disk-path`
-and `--match` can be repeated (IDs also comma-separated); the selection is
-their union, and each selector must match something (else exit 3).
+`--format`, `--refs`, `--with-wiki` and `--include-empty` apply to
+`extract` only; `verify` always uses all refs and checks empty repositories.
 
 Each repository is built in a staging directory inside `--output`
 (`.glbe-staging-*`), checked, and renamed into place. Existing destinations
@@ -75,7 +86,7 @@ Output layout: `DIR/<full/path>.git`, wikis `<full/path>.wiki.git`, designs
 | `recovered` | `extract`: published and verified |
 | `verified` | `verify`: rebuilt and verified, then discarded |
 | `planned` | `--dry-run`: would be processed |
-| `skipped` | nothing to do by design: never created, or empty (without `--include-empty`; bundles cannot be empty) |
+| `skipped` | nothing to do by design: never created, or empty (without `--include-empty`; bundles cannot be empty); counts as success |
 | `unsupported` | detected but not supported (incremental chain, SHA-256) |
 | `failed` | missing or corrupt data, unsafe or colliding destination, Git error |
 | `canceled` | interrupted before it finished |
@@ -133,5 +144,5 @@ order. `schema_version` changes only on incompatible changes.
 | 2 | Usage error |
 | 3 | Selection matched nothing, or was ambiguous where one match was required |
 | 4 | Unsupported input (incremental backup, server-side repository backup, SHA-256 repository, unknown or older layout, extracted directory) |
-| 5 | Some or all selected repositories failed recovery or verification (takes precedence over 4) |
+| 5 | Some or all selected repositories failed recovery or verification (takes precedence over 4); the others completed |
 | 130 | Interrupted (Ctrl-C / SIGTERM) |

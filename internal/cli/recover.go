@@ -172,7 +172,11 @@ func runRecovery(ctx context.Context, mode recovery.Mode, args []string, out, er
 	var format, refs string
 	var withWiki bool
 	fs.IntVar(&opts.Workers, "workers", 1, "repositories processed in parallel")
-	fs.BoolVar(&opts.DryRun, "dry-run", false, "resolve the selection and destinations, print the plan; run no Git, write nothing")
+	dryRunHelp := "resolve the selection and print the plan; run no Git, write nothing"
+	if mode == recovery.ModeExtract {
+		dryRunHelp = "resolve the selection, check destinations and print the plan; run no Git, write nothing"
+	}
+	fs.BoolVar(&opts.DryRun, "dry-run", false, dryRunHelp)
 	asJSON := fs.Bool("json", false, "write JSON to stdout")
 	if mode == recovery.ModeExtract {
 		fs.StringVar(&opts.Output, "output", "", "destination directory (required)")

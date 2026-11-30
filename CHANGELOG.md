@@ -6,32 +6,51 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-30
+
+First release: explore and recover Git repositories from full GitLab backups
+(manifest repository layout) without GitLab.
+
 ### Added
 
-- `glbe extract`: rebuilds selected repositories as verified bare mirrors or
-  bundles (`--format`), with `--refs heads-tags`, `--with-wiki`,
-  `--include-empty`, `--dry-run`, `--workers` and repeatable selectors;
-  staging plus rename publication, never overwriting; unsafe names fall back
-  to the disk path; colliding destinations fail.
+- `glbe info`: backup metadata, layout, name-mapping status, repository
+  counts by kind and state, other components.
+- `glbe list`: repositories with names, kinds, states, IDs, disk paths,
+  bundle sizes, ref counts and HEAD; filters by kind, state, glob, project,
+  ID, snippet ID, disk path and storage.
+- `glbe show`: one repository with its manifest, archive files, refs by
+  namespace, HEAD commit and extraction target.
+- `glbe extract`: rebuilds repositories as verified bare mirrors or bundles
+  (`--format`), with `--refs heads-tags`, `--with-wiki`, `--include-empty`,
+  `--dry-run`, `--workers` and repeatable selectors; never overwrites.
 - `glbe verify`: the same pipeline in a temporary directory, including empty
   repositories.
-- Sandboxed Git runner: no shell, environment built from scratch, no
-  hooks/templates/transports, bounded output, process-group cancellation.
-- `glbe info`: backup metadata, layout, name-mapping status, repository counts
-  by kind and state, other components.
-- `glbe list`: repositories with names, kinds, states, IDs, disk paths, bundle
-  sizes, ref counts and HEAD; filters `--kind`, `--state`, `--match`,
-  `--project`, `--id`, `--snippet-id`, `--disk-path`, `--storage`.
-- `glbe show`: one repository with manifest, artifacts, refs by namespace and
-  the planned extraction target.
-- `--json` for all three, with a versioned envelope and deterministic order.
-- In-place TAR index (bodies skipped by seeking), Ruby-tagged metadata parser,
-  manifest parser, streaming PostgreSQL COPY decoder; hostile archive entries
-  are rejected; fuzz tests for all parsers.
-- MIT license.
-- Project skeleton: `glbe version` (text and `--json`), `glbe help`, documented
-  exit codes.
-- Quality gates script shared by Make, GitHub Actions and Woodpecker CI;
-  cross-compiled release binaries with `SHA256SUMS`.
-- Documentation: CLI contract, architecture and backup format, compatibility,
-  development guide, security policy.
+- Versioned JSON output (`schema_version` 1) with deterministic order for
+  every command; documented exit codes.
+- Project names from the database dump: projects, wikis, designs, snippets
+  and group wikis; orphaned and missing repositories reported.
+- Binaries for Linux (amd64, arm64), macOS (amd64, arm64) and Windows
+  (amd64) with `SHA256SUMS`.
+
+### Security
+
+- Hostile archive entries rejected; manifest paths confined to archive
+  members; the dump parsed, never executed; Ruby tags never instantiated.
+- Git sandboxed: no shell, environment built from scratch, no hooks,
+  templates, credential helpers or transports, process-group cancellation.
+- Unsafe output names replaced by the disk-path location; collisions fail;
+  no writes outside `--output`.
+- Fuzz targets for all parsers of untrusted input, run weekly in CI.
+
+### Known limitations
+
+- Incremental backups, server-side repository backups, SHA-256 repositories,
+  older (legacy, pointer) layouts, compressed or extracted archives are
+  detected and refused.
+- Only Git repositories are recovered; uploads, LFS objects, CI data and the
+  database are not.
+- Verified against one GitLab-produced backup (19.5.8); other recent versions
+  are expected to work but untested.
+
+[Unreleased]: https://github.com/russlank/gitlab-backup-explorer/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/russlank/gitlab-backup-explorer/releases/tag/v0.1.0

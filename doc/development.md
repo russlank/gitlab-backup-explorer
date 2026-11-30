@@ -38,7 +38,7 @@ make build && ./bin/glbe version
 |---|---|---|
 | Unit, table-driven | `*_test.go` next to the code | `go test ./...` |
 | Race | all packages | `make race` |
-| Fuzz (parsers of untrusted input) | `Fuzz*` functions, corpus in `testdata/fuzz/` | `go test -run=^$ -fuzz=FuzzName -fuzztime=30s ./internal/<pkg>` |
+| Fuzz (parsers of untrusted input) | `Fuzz*` functions; failing inputs kept in `testdata/fuzz/` | `make fuzz` (30 s per target, `FUZZTIME=5m make fuzz` for longer) or `go test -run=^$ -fuzz=FuzzName ./internal/<pkg>` |
 | Integration | synthetic backups from `internal/testfixture` (real `git bundle create` output, manifests, Ruby-tagged metadata, gzip dump) | `go test ./...` (needs Git; skipped without it) |
 | Real backup (opt-in, local only) | skipped unless `GLBE_REAL_BACKUP` is set; prints aggregates only | `GLBE_REAL_BACKUP=/path/to/backup.tar GLBE_REAL_BACKUP_EXPECT="total=…,ok=…" go test -run TestRealBackup -v ./internal/inventory` |
 | Real backup recovery (opt-in, slow) | verifies every repository, extracts and clones a sample into a temporary directory | `GLBE_REAL_BACKUP=… GLBE_REAL_BACKUP_RECOVERY=1 go test -timeout 30m -run TestRealBackupRecovery -v ./internal/recovery` |
@@ -66,8 +66,15 @@ identically everywhere:
 |---|---|---|
 | GitHub Actions | `.github/workflows/ci.yml` | gates + release build check on Linux; unit tests on macOS and Windows |
 | GitHub Actions | `.github/workflows/release.yml` | on `v*.*.*` tags: gates, binaries, GitHub release |
+| GitHub Actions | `.github/workflows/fuzz.yml` | weekly and on demand: every fuzz target (default 5 min each); failing inputs uploaded as an artifact |
 | Woodpecker | `.woodpecker/ci.yaml` | gates + release build check |
 | Woodpecker | `.woodpecker/release.yaml` | on `v*` tags: gates and binaries |
+| Woodpecker | `.woodpecker/fuzz.yaml` | a cron job named `fuzz` (create it in the repository settings), or a manual run with `FUZZ=1` |
+
+Documentation diagrams are Mermaid blocks in Markdown (GitHub renders them).
+`ci/check-diagrams.sh` renders each one with a pinned `minlag/mermaid-cli`
+image (needs Docker) and fails on parse errors; run it after changing a
+diagram and look at the images it writes.
 
 Keep the Woodpecker image tag (`golang:<version>`) equal to the `toolchain`
 line in `go.mod`; GitHub reads `go.mod` directly. Offline: `make gates-offline`
@@ -75,13 +82,17 @@ skips the gates that download tools.
 
 ## Release
 
-1. Update [../CHANGELOG.md](../CHANGELOG.md); move entries from *Unreleased*
-   to the new version.
-2. Run `make gates dist` locally.
-3. Create an annotated tag `vX.Y.Z` whose message lists the delivered
-   capabilities and known limitations; push it.
-4. GitHub Actions publishes the release with binaries
-   `glbe_<version>_<os>_<arch>[.exe]` and `SHA256SUMS`.
+1. Update [../CHANGELOG.md](../CHANGELOG.md): move entries from *Unreleased*
+   to a new `## [X.Y.Z] - YYYY-MM-DD` section and update the links at the end.
+2. Check that the README, the user guide and `doc/cli.md` match
+   `glbe <command> -h`.
+3. Run `make gates dist` locally.
+4. Create an annotated tag `vX.Y.Z` whose message lists the delivered
+   capabilities and known limitations, and push it to both remotes.
+5. GitHub Actions publishes the release with binaries
+   `glbe_<version>_<os>_<arch>[.exe]` and `SHA256SUMS`; Woodpecker builds the
+   same tag. Check the release page and one downloaded binary
+   (`glbe version`).
 
 Versions: `0.y.z` while the CLI contract may still change; from `1.0.0`
 on, breaking CLI or JSON changes need a major version.

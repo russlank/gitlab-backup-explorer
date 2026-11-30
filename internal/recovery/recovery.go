@@ -242,7 +242,7 @@ func Run(ctx context.Context, inv *inventory.Inventory, git *gitexec.Runner, rep
 func plan(r inventory.Repository, opts Options) (Status, string) {
 	switch {
 	case !r.InArchive:
-		return StatusFailed, "no data in the archive"
+		return StatusFailed, "in the database, but not in this backup"
 	case r.State == backup.StateNonExistent:
 		return StatusSkipped, "never created"
 	case r.State == backup.StateInvalid || r.State == backup.StateMissingData:

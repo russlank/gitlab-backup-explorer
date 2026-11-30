@@ -107,6 +107,10 @@ func runVersion(_ context.Context, args []string, out, errOut io.Writer) int {
 	fs := flag.NewFlagSet("version", flag.ContinueOnError)
 	fs.SetOutput(errOut)
 	asJSON := fs.Bool("json", false, "write JSON to stdout")
+	fs.Usage = func() {
+		fmt.Fprintln(errOut, "Usage: glbe version [--json]")
+		fs.PrintDefaults()
+	}
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
 	}

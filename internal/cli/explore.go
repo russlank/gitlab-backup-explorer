@@ -296,7 +296,7 @@ func selectorFlags(fs *flag.FlagSet, s *inventory.Selector) {
 	fs.Int64Var(&s.SnippetID, "snippet-id", 0, "snippet ID")
 	fs.StringVar(&s.DiskPath, "disk-path", "", "exact disk path, for example @hashed/ab/cd/<hash>.wiki")
 	fs.StringVar(&s.Storage, "storage", "", "storage name qualifying --disk-path")
-	fs.StringVar(&s.Kind, "kind", "", "project, wiki, design, snippet, group_wiki, pool, unknown or all")
+	fs.StringVar(&s.Kind, "kind", "", "project, wiki, design, snippet, group_wiki, pool, unknown or all (default: project for show, all for list)")
 }
 
 type stringList []string
