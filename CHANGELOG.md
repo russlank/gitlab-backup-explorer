@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-11-30
+## [0.1.0] - 2026-12-01
 
 First release: explore and recover Git repositories from full GitLab backups
 (manifest repository layout) without GitLab.
