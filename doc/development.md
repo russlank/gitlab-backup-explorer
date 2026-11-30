@@ -39,8 +39,8 @@ make build && ./bin/glbe version
 | Unit, table-driven | `*_test.go` next to the code | `go test ./...` |
 | Race | all packages | `make race` |
 | Fuzz (parsers of untrusted input) | `Fuzz*` functions, corpus in `testdata/fuzz/` | `go test -run=^$ -fuzz=FuzzName -fuzztime=30s ./internal/<pkg>` |
-| Integration | synthetic backups built by test helpers from real `git bundle create` output | `go test ./...` (needs Git) |
-| Real backup (opt-in, local only) | skipped unless `GLBE_REAL_BACKUP` is set | `GLBE_REAL_BACKUP=/path/to/backup.tar go test ./...` |
+| Integration | synthetic backups from `internal/testfixture` (real `git bundle create` output, manifests, Ruby-tagged metadata, gzip dump) | `go test ./...` (needs Git; skipped without it) |
+| Real backup (opt-in, local only) | skipped unless `GLBE_REAL_BACKUP` is set; prints aggregates only | `GLBE_REAL_BACKUP=/path/to/backup.tar GLBE_REAL_BACKUP_EXPECT="total=…,ok=…" go test -run TestRealBackup -v ./internal/inventory` |
 
 **Never commit real backups or anything derived from them** (repository
 content, dump rows, project names). They contain private code and personal

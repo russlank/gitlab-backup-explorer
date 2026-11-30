@@ -11,11 +11,11 @@ version is reported but does not gate behavior.
 
 | GitLab backup | Layout | Status |
 |---|---|---|
-| 19.5 full, repositories in the archive | manifest | Format analyzed and recovery steps checked manually against a real backup (not distributed); automated support in progress |
+| 19.5 full, repositories in the archive | manifest | `info`/`list`/`show` verified by an automated opt-in test against a real 19.5.8 backup (not distributed); recovery in progress |
 | ~16.x–19.x full, repositories in the archive | manifest | Expected to work; needs fixtures |
 | Any incremental backup | manifest | Detected and refused (exit 4) |
 | `repositories_server_side: true` | — | Detected and refused (exit 4) |
-| Older releases | legacy, pointer | Not supported yet; reported as unknown layout |
+| Older releases | legacy, pointer | Detected and reported; `list` exits 4; recovery not supported yet |
 | SHA-256 repositories | — | Detected and refused (exit 4) |
 | Compressed (`.tar.gz`) or extracted archives | — | Not supported yet |
 

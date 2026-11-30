@@ -35,6 +35,9 @@ type command struct {
 
 func commands() []command {
 	return []command{
+		{"info", "Show backup metadata and repository counts", runInfo},
+		{"list", "List repositories with names, kinds and states", runList},
+		{"show", "Show one repository in detail", runShow},
 		{"version", "Print version and build information", runVersion},
 	}
 }

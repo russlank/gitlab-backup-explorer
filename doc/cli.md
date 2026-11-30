@@ -12,9 +12,9 @@ Last updated: `2026-11-30`
 |---|---|---|
 | `glbe version [--json]` | implemented | Version, commit, build date, Go version, platform |
 | `glbe help` | implemented | Command list |
-| `glbe info BACKUP.tar` | planned | Backup ID, GitLab version, creation time, full/incremental, server-side flag, skipped components, storages, repository counts by kind and state, non-Git components, warnings |
-| `glbe list BACKUP.tar [filters]` | planned | All repositories: full path, kind, ID, storage, state, bundle size, ref count, HEAD |
-| `glbe show BACKUP.tar SELECTOR` | planned | One repository: manifest values, artifacts with sizes, refs by namespace, name-mapping evidence, extraction plan |
+| `glbe info BACKUP.tar [--json]` | implemented | Backup ID, GitLab version, creation time, full/incremental, server-side flag, skipped components, storages, repository counts by kind and state, non-Git components, warnings |
+| `glbe list BACKUP.tar [filters] [--json]` | implemented | All repositories: full path, kind, ID, storage, state, bundle size, ref count, HEAD |
+| `glbe show BACKUP.tar SELECTOR [--json]` | implemented | One repository: manifest values, artifacts with sizes, refs by namespace, name-mapping evidence, extraction plan |
 | `glbe extract BACKUP.tar SELECTOR... --output DIR` | planned | Rebuild and publish verified repositories |
 | `glbe verify BACKUP.tar SELECTOR...` | planned | Same pipeline as `extract` in a temporary directory; publishes nothing |
 
@@ -28,11 +28,14 @@ Last updated: `2026-11-30`
 | `--match GLOB` | Glob on full path: `*` does not cross `/`, `**` does |
 | `--all` | Every repository of the selected `--kind` |
 
-`--kind project|wiki|design|snippet|all` narrows selection (default `project`
-for `extract`/`verify`, `all` for `list`). Selectors can be repeated in
-`extract` and `verify`. No match → exit 3; `show` with several matches → exit 3
-with the candidates listed. Without a readable database dump only
-`--disk-path` and `--all` work.
+`--kind project|wiki|design|snippet|group_wiki|pool|unknown|all` narrows
+selection (default `project` for `show`, `extract` and `verify`; `all` for
+`list`; a `--disk-path` or `--snippet-id` implies its own kind). `--storage`
+qualifies `--disk-path`. `list` also accepts `--state` (comma-separated or
+repeated). Flags may come before or after the archive path. Selectors can be
+repeated in `extract` and `verify`. No match → exit 3; `show` with several
+matches → exit 3 with the candidates listed. Without a readable database dump
+only `--disk-path` and `--all` work.
 
 ## `extract` options
 
@@ -58,8 +61,12 @@ Output layout: `DIR/<full/path>.git`, wikis `<full/path>.wiki.git`, designs
 | `ok` | Repository data present |
 | `empty` | Backed up as empty (no bundle); skipped unless `--include-empty` |
 | `non-existent` | GitLab recorded the repository as never created; never extracted |
-| `missing-data` | Known from the database dump, but no data in the archive |
+| `missing-data` | Known from the database dump, or listed in a manifest, but the data is not in the archive |
+| `invalid` | Manifest unreadable or with unsafe paths; never extracted |
 | `orphan` | Data in the archive without a database entry; selectable by `--disk-path` |
+
+A repository can also carry an `unsupported` reason (incremental chain,
+SHA-256 object format); `show` reports it and extraction refuses it.
 
 ## Output
 
@@ -72,6 +79,17 @@ Progress and warnings go to stderr. `--json` writes one document to stdout:
 Results are sorted by kind, full path and disk path, independent of worker
 order. `schema_version` changes only on incompatible changes.
 
+| Command | `results` | `summary` |
+|---|---|---|
+| `info` | `[]` | counts: `total`, `mapped`, `bundle_bytes`, `by_kind`, `by_state`, `by_kind_and_state` |
+| `list` | one object per repository: `name`, `kind`, `state`, `full_path`, `project_id`/`snippet_id`/`group_id`, `storage`, `disk_path`, `bundle_size`, `ref_count`, `head`, `output_path`, `mapping`, `in_archive`, `unsupported`, `issues` | counts of the listed repositories |
+| `show` | one object: the `list` fields plus `manifest_path`, `manifest`, `artifacts`, `refs_by_namespace`, `head_oid`, `extract` | `{"matched": 1}` |
+
+`backup` holds `path`, `size`, `backup_id`, `gitlab_version`, `created_at`,
+`installation_type`, `layout`, `incremental`, `repositories_server_side`,
+`skipped`, `storages`, `catalog` (`loaded`, `missing`, `failed`) and
+`components`.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -80,6 +98,6 @@ order. `schema_version` changes only on incompatible changes.
 | 1 | Runtime error (I/O, Git missing, corrupt archive, internal) |
 | 2 | Usage error |
 | 3 | Selection matched nothing, or was ambiguous where one match was required |
-| 4 | Unsupported input (incremental backup, server-side repository backup, SHA-256 repository, unknown layout) |
+| 4 | Unsupported input (incremental backup, server-side repository backup, SHA-256 repository, unknown or older layout, extracted directory) |
 | 5 | Some or all selected repositories failed recovery or verification |
 | 130 | Interrupted (Ctrl-C / SIGTERM) |

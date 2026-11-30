@@ -4,10 +4,9 @@ Explore, inspect, verify and recover individual Git repositories from GitLab
 backup archives — offline, without a running GitLab instance or PostgreSQL,
 and without unpacking the whole archive.
 
-> **Status: early development (pre-0.1).** Only `glbe version` works today.
-> The commands below describe the planned first release; see
-> [doc/cli.md](doc/cli.md) for the contract and
-> [doc/compatibility.md](doc/compatibility.md) for what is supported.
+> **Status: early development (pre-0.1).** `info`, `list` and `show` work;
+> `extract` and `verify` are in progress. See [doc/cli.md](doc/cli.md) for the
+> contract and [doc/compatibility.md](doc/compatibility.md) for what is supported.
 
 ## Why
 
@@ -18,12 +17,14 @@ instance of exactly the same version. `glbe` reads the archive in place, maps
 hashed paths to project names from the dump, and rebuilds selected
 repositories as verified bare Git repositories or bundles.
 
-## Planned usage (first release)
+## Usage
 
 ```bash
 glbe info    backup.tar                                   # backup metadata and contents
 glbe list    backup.tar --match 'group/**'                # repositories with names, kinds, states
 glbe show    backup.tar --project group/api               # one repository in detail
+glbe list    backup.tar --state empty,orphan --json        # machine-readable
+# planned:
 glbe extract backup.tar --project group/api --output ./recovered
 glbe extract backup.tar --all --refs heads-tags --output ./recovered --workers 4
 glbe verify  backup.tar --all                             # prove recoverability, write nothing
@@ -67,5 +68,4 @@ Releases follow [Semantic Versioning](https://semver.org/) with tags `vX.Y.Z`.
 The CLI exit codes and the JSON `schema_version` are part of the public
 contract. `glbe version` prints version, commit and build date.
 
-License: not chosen yet. Until a `LICENSE` file is added, no license is
-granted.
+License: [MIT](LICENSE).
